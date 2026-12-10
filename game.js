@@ -1,4 +1,4 @@
-// Uwe ist auch dabei – Spaß-Variante von Strays (gleiche Mechanik, neue Figur und Hindernisse).
+// Kistensprung – Spaß-Variante von Strays (gleiche Mechanik, neue Figur und Hindernisse).
 // Nur die Tempo-Regel ist übernommen (siehe SPEC.md); alles andere ist eigener Entwurf.
 (() => {
   'use strict';
@@ -58,7 +58,7 @@
     state.distanceToNext = 300;
     state.cat.y = GROUND_Y;
     state.cat.vy = 0;
-    announce('Uwe läuft.');
+    announce('Los geht’s.');
   }
 
   function jump() {
@@ -158,12 +158,12 @@
     ctx.restore();
   }
 
-  function drawCat(uwe) {
-    const x = uwe.x;
-    const y = uwe.y;
-    const running = state.phase === 'running' && uwe.y === GROUND_Y;
+  function drawCat(figur) {
+    const x = figur.x;
+    const y = figur.y;
+    const running = state.phase === 'running' && figur.y === GROUND_Y;
     const stride = running && Math.floor(state.score / 3) % 2 === 0;
-    const airborne = uwe.y < GROUND_Y;
+    const airborne = figur.y < GROUND_Y;
 
     // Beine und Schuhe
     ctx.fillStyle = COLORS.trousers;
