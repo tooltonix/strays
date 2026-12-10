@@ -10,11 +10,11 @@
     <main>
       <h1>Uwe ist auch dabei</h1>
       <p>
-        Uwe springt über Bierflaschen, Bierkisten und Müll. Springen mit <kbd>Leertaste</kbd>,
+        Uwe springt über Bierflaschen, Bierkisten, Müllsäcke und Mülltonnen. Springen mit <kbd>Leertaste</kbd>,
         <kbd>↑</kbd>, Klick oder Tippen. Das Tempo steigt pro Schritt um 0,001, höchstens bis 13.
       </p>
 
-      <canvas id="playfield" width="720" height="200" tabindex="0"
+      <canvas id="playfield" width="720" height="300" tabindex="0"
         aria-label="Spielfeld: Uwe läuft nach rechts und springt über Bierflaschen, Bierkisten und Müll. Leertaste zum Springen.">
       </canvas>
 
@@ -23,6 +23,7 @@
         <input id="slider" type="range" min="1" max="13" step="0.5" value="6" />
         <output id="readout" for="slider">6.000</output>
         <meter id="gauge" min="0" max="13" value="6" aria-label="Tempo bis höchstens 13"></meter>
+        <label class="sound"><input id="sound" type="checkbox" checked /> Ton</label>
       </div>
       <p id="status" aria-live="polite">Springen zum Starten.</p>
 

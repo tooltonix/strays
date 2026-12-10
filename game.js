@@ -9,10 +9,11 @@
 
   // --- Freely chosen game values ---
   const WIDTH = 720;
-  const HEIGHT = 200;
-  const GROUND_Y = 170;
-  const GRAVITY = 0.6;
-  const JUMP_VELOCITY = -11;
+  const HEIGHT = 300;
+  const GROUND_Y = 270;
+  const GRAVITY = 0.65;
+  const JUMP_VELOCITY = -13;
+  const SCALE = 2; // Figur und Hindernisse werden doppelt so groß gezeichnet
   const COLORS = {
     ground: '#ab4b08', text: '#f2eee9', accent: '#ff6b01',
     hair: '#b8b4ae', hairDark: '#8d8983', skin: '#e2b08f', coat: '#3c4250', coatEdge: '#5d6577',
@@ -25,7 +26,7 @@
     { kind: 'flasche', width: 10, height: 30 },
     { kind: 'flaschen', width: 26, height: 30 },
     { kind: 'kiste', width: 30, height: 26 },
-    { kind: 'kisten', width: 30, height: 46 },
+    { kind: 'tonne', width: 22, height: 28 },
     { kind: 'muellsack', width: 30, height: 26 },
     { kind: 'dose', width: 12, height: 16 },
   ];
@@ -42,7 +43,7 @@
     speed: RULE.start,
     startSpeed: RULE.start,
     score: 0,
-    cat: { x: 60, y: GROUND_Y, vy: 0, width: 28, height: 50 },
+    cat: { x: 60, y: GROUND_Y, vy: 0, width: 28 * SCALE, height: 50 * SCALE },
     boxes: [],
     distanceToNext: 0,
     groundOffset: 0,
@@ -65,7 +66,10 @@
       restart();
       return;
     }
-    if (state.cat.y >= GROUND_Y) state.cat.vy = JUMP_VELOCITY;
+    if (state.cat.y >= GROUND_Y) {
+      state.cat.vy = JUMP_VELOCITY;
+      sounds.jump();
+    }
   }
 
   function step() {
@@ -80,13 +84,15 @@
     state.distanceToNext -= state.speed;
     if (state.distanceToNext <= 0) {
       const type = OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)];
-      state.boxes.push({ x: WIDTH, ...type });
+      state.boxes.push({ x: WIDTH, kind: type.kind, width: type.width * SCALE, height: type.height * SCALE });
       // The gap grows with the speed so jumps stay possible
-      state.distanceToNext = state.speed * (45 + Math.random() * 50);
+      state.distanceToNext = state.speed * (55 + Math.random() * 50);
     }
 
-    if (collides()) {
+    const hit = collides();
+    if (hit) {
       state.phase = 'over';
+      sounds.crash(hit.kind);
       announce(`Autsch! ${Math.floor(state.score)} Punkte bei Tempo ${state.speed.toFixed(3)}. Springen für neuen Versuch.`);
       return;
     }
@@ -94,17 +100,19 @@
     // Rule 2: increase only without a collision and only below the maximum
     if (state.speed < RULE.maximum) state.speed += RULE.incrementPerStep;
 
+    const before = Math.floor(state.score / 100);
     state.score += state.speed / 10;
+    if (Math.floor(state.score / 100) > before) sounds.milestone();
     state.groundOffset = (state.groundOffset + state.speed) % 24;
   }
 
   function collides() {
     const cat = state.cat;
-    const margin = 4; // a little forgiveness at the edges
+    const margin = 8; // etwas Nachsicht an den Rändern
     const catLeft = cat.x + margin;
     const catRight = cat.x + cat.width - margin;
     const catBottom = cat.y - margin;
-    return state.boxes.some((box) => {
+    return state.boxes.find((box) => {
       const top = GROUND_Y - box.height;
       return catRight > box.x && catLeft < box.x + box.width && catBottom > top;
     });
@@ -125,8 +133,8 @@
       ctx.fillRect(x, GROUND_Y + 8, 8, 2);
     }
 
-    for (const box of state.boxes) drawBox(box);
-    drawCat(state.cat);
+    for (const box of state.boxes) scaled(box.x, GROUND_Y, () => drawBox(box));
+    scaled(state.cat.x, state.cat.y, () => drawCat(state.cat));
 
     ctx.fillStyle = COLORS.text;
     ctx.font = '16px system-ui, sans-serif';
@@ -136,8 +144,18 @@
     if (state.phase !== 'running') {
       ctx.textAlign = 'center';
       ctx.fillStyle = COLORS.accent;
-      ctx.fillText(state.phase === 'ready' ? 'Springen zum Starten' : 'Vorbei – springen für neuen Versuch', WIDTH / 2, 80);
+      ctx.fillText(state.phase === 'ready' ? 'Springen zum Starten' : 'Vorbei – springen für neuen Versuch', WIDTH / 2, 100);
     }
+  }
+
+  // Zeichnet um einen Ankerpunkt (Fußpunkt) herum in doppelter Größe
+  function scaled(anchorX, anchorY, paint) {
+    ctx.save();
+    ctx.translate(anchorX, anchorY);
+    ctx.scale(SCALE, SCALE);
+    ctx.translate(-anchorX, -anchorY);
+    paint();
+    ctx.restore();
   }
 
   function drawCat(uwe) {
@@ -232,6 +250,7 @@
     ctx.fillStyle = COLORS.glass;
     ctx.fillRect(x, bottom - height + neck, 10, height - neck);
     ctx.fillRect(x + 3, bottom - height + 2, 4, neck);
+    ctx.fillRect(x + 1, bottom - height + neck - 2, 8, 2); // Schulter
     ctx.fillStyle = COLORS.cap;
     ctx.fillRect(x + 2, bottom - height, 6, 3);
     ctx.fillStyle = COLORS.label;
@@ -255,9 +274,15 @@
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, top + 1, 28, 21);
     ctx.fillStyle = COLORS.crateDark;
-    ctx.fillRect(x + 10, top + 5, 10, 4); // Griffloch
-    ctx.fillRect(x + 4, top + 13, 22, 2);
-    ctx.fillRect(x + 4, top + 17, 22, 2);
+    ctx.fillRect(x + 10, top + 4, 10, 3); // Griffloch
+    ctx.fillStyle = COLORS.label;
+    ctx.fillRect(x + 4, top + 10, 22, 9); // Etikett
+    ctx.fillStyle = COLORS.glass;
+    ctx.font = 'bold 7px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BIER', x + 15, top + 15);
+    ctx.textBaseline = 'alphabetic';
   }
 
   function drawBox(obstacle) {
@@ -274,10 +299,27 @@
       case 'kiste':
         drawCrate(x, GROUND_Y);
         break;
-      case 'kisten':
-        drawCrate(x, GROUND_Y);
-        drawCrate(x, GROUND_Y - 23);
+      case 'tonne': {
+        const top = GROUND_Y - 28;
+        // Bananenschale und Papier quellen oben heraus
+        ctx.fillStyle = '#e8c84a';
+        ctx.fillRect(x + 4, top - 2, 6, 3);
+        ctx.fillRect(x + 3, top - 4, 2, 3);
+        ctx.fillStyle = COLORS.label;
+        ctx.fillRect(x + 12, top - 3, 6, 4);
+        ctx.fillStyle = COLORS.bagHi;
+        ctx.fillRect(x - 1, top, 24, 4); // Deckel
+        ctx.fillStyle = COLORS.can;
+        ctx.fillRect(x + 1, top + 4, 20, 24);
+        ctx.fillStyle = COLORS.bagHi;
+        ctx.fillRect(x + 5, top + 7, 2, 18); // Rillen
+        ctx.fillRect(x + 10, top + 7, 2, 18);
+        ctx.fillRect(x + 15, top + 7, 2, 18);
+        ctx.fillStyle = COLORS.shoe;
+        ctx.fillRect(x + 2, GROUND_Y - 2, 4, 2); // Räder
+        ctx.fillRect(x + 16, GROUND_Y - 2, 4, 2);
         break;
+      }
       case 'muellsack': {
         ctx.fillStyle = COLORS.bag;
         ctx.beginPath();
@@ -305,6 +347,87 @@
     }
   }
 
+  // --- Töne (Web Audio, alles synthetisch erzeugt, keine Dateien) ---
+  const sound = document.getElementById('sound');
+  let audio = null;
+
+  function audioContext() {
+    if (!sound.checked) return null;
+    if (!audio) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return null;
+      audio = new Context();
+    }
+    if (audio.state === 'suspended') audio.resume();
+    return audio;
+  }
+
+  function tone({ type = 'square', from, to = from, duration, volume = 0.12, delay = 0 }) {
+    const ac = audioContext();
+    if (!ac) return;
+    const start = ac.currentTime + delay;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, start);
+    osc.frequency.exponentialRampToValueAtTime(to, start + duration);
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.02);
+  }
+
+  function noise({ duration, volume = 0.2, filter = 'lowpass', frequency = 800, delay = 0 }) {
+    const ac = audioContext();
+    if (!ac) return;
+    const start = ac.currentTime + delay;
+    const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buffer;
+    const biquad = ac.createBiquadFilter();
+    biquad.type = filter;
+    biquad.frequency.value = frequency;
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    src.connect(biquad).connect(gain).connect(ac.destination);
+    src.start(start);
+  }
+
+  const sounds = {
+    jump() {
+      tone({ from: 260, to: 620, duration: 0.14, volume: 0.08 });
+    },
+    milestone() {
+      tone({ type: 'triangle', from: 880, duration: 0.08, volume: 0.1 });
+      tone({ type: 'triangle', from: 1320, duration: 0.12, volume: 0.1, delay: 0.09 });
+    },
+    crash(kind) {
+      if (kind === 'flasche' || kind === 'flaschen' || kind === 'dose') {
+        // Klirren: helle Pings und ein kurzes Splittern
+        [2100, 2900, 3700, 2500].forEach((f, i) =>
+          tone({ type: 'sine', from: f, to: f * 0.97, duration: 0.25, volume: 0.07, delay: i * 0.04 }));
+        noise({ duration: 0.25, volume: 0.15, filter: 'highpass', frequency: 3000 });
+      } else if (kind === 'kiste') {
+        // Rumms und rasselnde Flaschen
+        tone({ type: 'triangle', from: 140, to: 50, duration: 0.3, volume: 0.3 });
+        noise({ duration: 0.2, volume: 0.25, frequency: 400 });
+        [1800, 2300, 2000].forEach((f, i) =>
+          tone({ type: 'sine', from: f, duration: 0.12, volume: 0.05, delay: 0.08 + i * 0.05 }));
+      } else {
+        // Müll: Rascheln und Scheppern
+        noise({ duration: 0.4, volume: 0.2, filter: 'bandpass', frequency: 1200 });
+        tone({ type: 'square', from: 220, to: 90, duration: 0.25, volume: 0.06 });
+      }
+      // Trauriges Wah-wah hinterher
+      tone({ type: 'triangle', from: 392, to: 370, duration: 0.25, volume: 0.1, delay: 0.45 });
+      tone({ type: 'triangle', from: 330, to: 262, duration: 0.5, volume: 0.1, delay: 0.72 });
+    },
+  };
+
   // --- Readout and slider ---
   function updateReadout() {
     readout.value = state.speed.toFixed(3);
@@ -324,7 +447,7 @@
 
   // --- Input ---
   document.addEventListener('keydown', (event) => {
-    if (event.target === slider) return;
+    if (event.target === slider || event.target === sound) return;
     if (event.code === 'Space' || event.code === 'ArrowUp') {
       event.preventDefault();
       jump();
