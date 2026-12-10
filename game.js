@@ -1,5 +1,5 @@
-// Strays – an independent rebuild based on SPEC.md (clean room).
-// Only the speed rule is borrowed; everything else is an original design.
+// Uwe ist auch dabei – Spaß-Variante von Strays (gleiche Mechanik, neue Figur und Hindernisse).
+// Nur die Tempo-Regel ist übernommen (siehe SPEC.md); alles andere ist eigener Entwurf.
 (() => {
   'use strict';
 
@@ -13,7 +13,22 @@
   const GROUND_Y = 170;
   const GRAVITY = 0.6;
   const JUMP_VELOCITY = -11;
-  const COLORS = { cat: '#f2eee9', box: '#c98a4b', edge: '#ab4b08', ground: '#ab4b08', text: '#f2eee9', accent: '#ff6b01' };
+  const COLORS = {
+    ground: '#ab4b08', text: '#f2eee9', accent: '#ff6b01',
+    hair: '#b8b4ae', hairDark: '#8d8983', skin: '#e2b08f', coat: '#3c4250', coatEdge: '#5d6577',
+    shirt: '#e6ecef', collar: '#c9c4bb', trousers: '#262a33', shoe: '#14161b',
+    glass: '#7a3f12', glassHi: '#b0672b', label: '#efe3c0', cap: '#d9b23a',
+    crate: '#c9a227', crateDark: '#8f7316', bag: '#4b4f55', bagHi: '#6c7178', can: '#9aa3ad',
+  };
+  // Hindernisarten: Breite und Höhe in Pixeln
+  const OBSTACLES = [
+    { kind: 'flasche', width: 10, height: 30 },
+    { kind: 'flaschen', width: 26, height: 30 },
+    { kind: 'kiste', width: 30, height: 26 },
+    { kind: 'kisten', width: 30, height: 46 },
+    { kind: 'muellsack', width: 30, height: 26 },
+    { kind: 'dose', width: 12, height: 16 },
+  ];
 
   const playfield = document.getElementById('playfield');
   const ctx = playfield.getContext('2d');
@@ -27,7 +42,7 @@
     speed: RULE.start,
     startSpeed: RULE.start,
     score: 0,
-    cat: { x: 60, y: GROUND_Y, vy: 0, width: 34, height: 26 },
+    cat: { x: 60, y: GROUND_Y, vy: 0, width: 28, height: 50 },
     boxes: [],
     distanceToNext: 0,
     groundOffset: 0,
@@ -42,7 +57,7 @@
     state.distanceToNext = 300;
     state.cat.y = GROUND_Y;
     state.cat.vy = 0;
-    announce('Running.');
+    announce('Uwe läuft.');
   }
 
   function jump() {
@@ -64,16 +79,15 @@
 
     state.distanceToNext -= state.speed;
     if (state.distanceToNext <= 0) {
-      const width = 18 + Math.floor(Math.random() * 3) * 10;
-      const height = 22 + Math.floor(Math.random() * 3) * 8;
-      state.boxes.push({ x: WIDTH, width, height });
+      const type = OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)];
+      state.boxes.push({ x: WIDTH, ...type });
       // The gap grows with the speed so jumps stay possible
       state.distanceToNext = state.speed * (45 + Math.random() * 50);
     }
 
     if (collides()) {
       state.phase = 'over';
-      announce(`Ouch! ${Math.floor(state.score)} points at speed ${state.speed.toFixed(3)}. Jump to restart.`);
+      announce(`Autsch! ${Math.floor(state.score)} Punkte bei Tempo ${state.speed.toFixed(3)}. Springen für neuen Versuch.`);
       return;
     }
 
@@ -122,40 +136,173 @@
     if (state.phase !== 'running') {
       ctx.textAlign = 'center';
       ctx.fillStyle = COLORS.accent;
-      ctx.fillText(state.phase === 'ready' ? 'Jump to start' : 'Game over – jump to restart', WIDTH / 2, 80);
+      ctx.fillText(state.phase === 'ready' ? 'Springen zum Starten' : 'Vorbei – springen für neuen Versuch', WIDTH / 2, 80);
     }
   }
 
-  function drawCat(cat) {
-    const x = cat.x;
-    const y = cat.y;
-    const running = state.phase === 'running' && cat.y === GROUND_Y;
+  function drawCat(uwe) {
+    const x = uwe.x;
+    const y = uwe.y;
+    const running = state.phase === 'running' && uwe.y === GROUND_Y;
     const stride = running && Math.floor(state.score / 3) % 2 === 0;
-    ctx.fillStyle = COLORS.cat;
-    ctx.fillRect(x, y - 18, 26, 12); // body
-    ctx.fillRect(x + 20, y - 26, 14, 12); // head
-    ctx.beginPath(); // ears
-    ctx.moveTo(x + 21, y - 26); ctx.lineTo(x + 24, y - 32); ctx.lineTo(x + 27, y - 26);
-    ctx.moveTo(x + 28, y - 26); ctx.lineTo(x + 31, y - 32); ctx.lineTo(x + 34, y - 26);
+    const airborne = uwe.y < GROUND_Y;
+
+    // Beine und Schuhe
+    ctx.fillStyle = COLORS.trousers;
+    if (airborne) {
+      ctx.fillRect(x + 7, y - 14, 5, 10);
+      ctx.fillRect(x + 15, y - 14, 5, 8);
+    } else {
+      ctx.fillRect(x + (stride ? 5 : 8), y - 14, 5, 13);
+      ctx.fillRect(x + (stride ? 17 : 14), y - 14, 5, 13);
+    }
+    ctx.fillStyle = COLORS.shoe;
+    if (airborne) {
+      ctx.fillRect(x + 6, y - 5, 8, 3);
+      ctx.fillRect(x + 15, y - 7, 8, 3);
+    } else {
+      ctx.fillRect(x + (stride ? 4 : 7), y - 3, 8, 3);
+      ctx.fillRect(x + (stride ? 17 : 14), y - 3, 8, 3);
+    }
+
+    // Mantel mit hellem Kragen und Shirt
+    ctx.fillStyle = COLORS.coat;
+    ctx.fillRect(x + 3, y - 36, 22, 24);
+    ctx.strokeStyle = COLORS.coatEdge;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 3.5, y - 35.5, 21, 23);
+    ctx.fillStyle = COLORS.collar;
+    ctx.fillRect(x + 10, y - 36, 9, 3);
+    ctx.fillStyle = COLORS.shirt;
+    ctx.beginPath();
+    ctx.moveTo(x + 11, y - 34);
+    ctx.lineTo(x + 18, y - 34);
+    ctx.lineTo(x + 14.5, y - 24);
     ctx.fill();
-    ctx.fillRect(x - 8, y - 22, 9, 3); // tail
-    ctx.fillRect(x + 2, y - 6, 3, stride ? 6 : 4); // legs
-    ctx.fillRect(x + 20, y - 6, 3, stride ? 4 : 6);
-    ctx.fillStyle = COLORS.accent;
-    ctx.fillRect(x + 29, y - 22, 2, 2); // eye
+    ctx.fillStyle = COLORS.shoe;
+    ctx.fillRect(x + 14, y - 21, 2, 2); // Knöpfe
+    ctx.fillRect(x + 14, y - 16, 2, 2);
+
+    // Arm (schwingt beim Laufen), Hand
+    ctx.fillStyle = COLORS.coat;
+    ctx.fillRect(x + (stride ? 20 : 22), y - 33, 6, 14);
+    ctx.fillStyle = COLORS.skin;
+    ctx.fillRect(x + (stride ? 20 : 22), y - 19, 6, 4);
+
+    // Kopf
+    ctx.fillStyle = COLORS.skin;
+    ctx.fillRect(x + 10, y - 48, 13, 12);
+    ctx.fillRect(x + 22, y - 44, 2, 3); // Nase
+
+    // Grauer Bart
+    ctx.fillStyle = COLORS.hair;
+    ctx.fillRect(x + 10, y - 41, 14, 6);
+    ctx.fillRect(x + 12, y - 36, 10, 3);
+    ctx.fillStyle = COLORS.hairDark;
+    ctx.fillRect(x + 17, y - 42, 6, 1); // Schnurrbart
+    ctx.fillStyle = '#a8574a';
+    ctx.fillRect(x + 19, y - 40, 3, 1); // Mund
+
+    // Wilde graue Locken, wehen beim Springen nach hinten
+    const flow = airborne ? 3 : 0;
+    ctx.fillStyle = COLORS.hair;
+    const curls = [
+      [12, -50, 5], [18, -52, 5], [23, -49, 4], [7, -47, 5],
+      [5 - flow, -42, 5], [6 - flow, -37, 4], [2 - flow, -45, 3], [13, -54, 3],
+    ];
+    for (const [cx, cy, r] of curls) {
+      ctx.beginPath();
+      ctx.arc(x + cx, y + cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = COLORS.hairDark;
+    ctx.fillRect(x + 8 - flow, y - 52, 2, 2);
+    ctx.fillRect(x + 16, y - 55, 2, 2);
+    ctx.fillRect(x + 3 - flow, y - 40, 2, 2);
+
+    // Auge mit müdem Lid
+    ctx.fillStyle = '#2f5d7a';
+    ctx.fillRect(x + 19, y - 45, 2, 2);
+    ctx.fillStyle = COLORS.hairDark;
+    ctx.fillRect(x + 18, y - 46, 4, 1);
   }
 
-  function drawBox(box) {
-    const top = GROUND_Y - box.height;
-    ctx.fillStyle = COLORS.box;
-    ctx.fillRect(box.x, top, box.width, box.height);
-    ctx.strokeStyle = COLORS.edge;
+  function drawBottle(x, bottom, height) {
+    const neck = Math.round(height * 0.35);
+    ctx.fillStyle = COLORS.glass;
+    ctx.fillRect(x, bottom - height + neck, 10, height - neck);
+    ctx.fillRect(x + 3, bottom - height + 2, 4, neck);
+    ctx.fillStyle = COLORS.cap;
+    ctx.fillRect(x + 2, bottom - height, 6, 3);
+    ctx.fillStyle = COLORS.label;
+    ctx.fillRect(x, bottom - height + neck + 6, 10, 7);
+    ctx.fillStyle = COLORS.glassHi;
+    ctx.fillRect(x + 2, bottom - height + neck + 1, 1, 4);
+  }
+
+  function drawCrate(x, bottom) {
+    const top = bottom - 23;
+    // Flaschenhälse oben aus der Kiste
+    for (let i = 0; i < 4; i += 1) {
+      ctx.fillStyle = COLORS.glass;
+      ctx.fillRect(x + 3 + i * 7, top - 3, 4, 3);
+      ctx.fillStyle = COLORS.cap;
+      ctx.fillRect(x + 3 + i * 7, top - 3, 4, 1);
+    }
+    ctx.fillStyle = COLORS.crate;
+    ctx.fillRect(x, top, 30, 23);
+    ctx.strokeStyle = COLORS.crateDark;
     ctx.lineWidth = 2;
-    ctx.strokeRect(box.x + 1, top + 1, box.width - 2, box.height - 2);
-    ctx.beginPath();
-    ctx.moveTo(box.x + box.width / 2, top);
-    ctx.lineTo(box.x + box.width / 2, top + 6);
-    ctx.stroke();
+    ctx.strokeRect(x + 1, top + 1, 28, 21);
+    ctx.fillStyle = COLORS.crateDark;
+    ctx.fillRect(x + 10, top + 5, 10, 4); // Griffloch
+    ctx.fillRect(x + 4, top + 13, 22, 2);
+    ctx.fillRect(x + 4, top + 17, 22, 2);
+  }
+
+  function drawBox(obstacle) {
+    const x = obstacle.x;
+    switch (obstacle.kind) {
+      case 'flasche':
+        drawBottle(x, GROUND_Y, 30);
+        break;
+      case 'flaschen':
+        drawBottle(x, GROUND_Y, 26);
+        drawBottle(x + 16, GROUND_Y, 30);
+        drawBottle(x + 8, GROUND_Y, 22);
+        break;
+      case 'kiste':
+        drawCrate(x, GROUND_Y);
+        break;
+      case 'kisten':
+        drawCrate(x, GROUND_Y);
+        drawCrate(x, GROUND_Y - 23);
+        break;
+      case 'muellsack': {
+        ctx.fillStyle = COLORS.bag;
+        ctx.beginPath();
+        ctx.ellipse(x + 15, GROUND_Y - 10, 15, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x + 11, GROUND_Y - 19);
+        ctx.lineTo(x + 15, GROUND_Y - 26);
+        ctx.lineTo(x + 19, GROUND_Y - 19);
+        ctx.fill();
+        ctx.fillStyle = COLORS.bagHi;
+        ctx.fillRect(x + 7, GROUND_Y - 15, 6, 2);
+        ctx.fillRect(x + 18, GROUND_Y - 8, 5, 2);
+        break;
+      }
+      case 'dose':
+      default:
+        ctx.fillStyle = COLORS.can;
+        ctx.fillRect(x, GROUND_Y - 16, 12, 16);
+        ctx.fillStyle = COLORS.accent;
+        ctx.fillRect(x, GROUND_Y - 11, 12, 5);
+        ctx.fillStyle = COLORS.bagHi;
+        ctx.fillRect(x + 1, GROUND_Y - 16, 10, 2);
+        break;
+    }
   }
 
   // --- Readout and slider ---
