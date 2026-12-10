@@ -44,7 +44,7 @@ canvas:focus-visible {
   margin-top: 12px;
 }
 
-.controls input {
+.controls input[type='range'] {
   flex: 1 1 200px;
   accent-color: var(--accent);
 }
@@ -69,4 +69,14 @@ footer {
   margin-top: 24px;
   font-size: 0.875rem;
   opacity: 0.85;
+}
+
+.sound {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sound input {
+  accent-color: var(--accent);
 }
